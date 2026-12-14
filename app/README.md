@@ -1,6 +1,6 @@
 # Listenly
 
-Turn any PDF book into an audiobook. Plan and product decisions: [../PLAN.md](../PLAN.md).
+Turn any PDF book into an audiobook. Developer notes; the overview is in [../README.md](../README.md).
 
 ## Run it
 
