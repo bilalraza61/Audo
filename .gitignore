@@ -1,0 +1,21 @@
+# Build output and tool caches
+.dart_tool/
+build/
+.gradle/
+
+# Secrets: never commit signing keys
+key.properties
+*.jks
+*.keystore
+local.properties
+.env*
+
+# Test books, databases and debug text dumps
+*.pdf
+*.db
+*.raw.txt
+*.apk
+*.aab
+
+# Private planning notes
+PLAN.md
