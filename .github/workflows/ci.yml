@@ -1,0 +1,81 @@
+name: Checks
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+# Read-only token: the checks can't change the repo.
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: Analyze and test
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
+        with:
+          channel: stable
+      - name: Analyze app
+        working-directory: app
+        run: |
+          flutter pub get
+          flutter analyze
+      - name: Text cleaner tests (incl. hostile-input tests)
+        working-directory: app/packages/listenly_text
+        run: |
+          dart pub get
+          dart test
+
+  release-guard:
+    name: Release build security guard
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
+        with:
+          channel: stable
+      - name: Build release APK
+        working-directory: app
+        run: flutter build apk --release --split-per-abi --target-platform android-arm64
+      - name: Check permissions and flags
+        working-directory: app
+        run: |
+          set -eu
+          apk=build/app/outputs/flutter-apk/app-arm64-v8a-release.apk
+          aapt2=$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)aapt2
+          perms=$("$aapt2" dump permissions "$apk" | grep uses-permission | sed "s/.*name='\([^']*\)'.*/\1/" | sort)
+          echo "$perms"
+          allowed=$(printf '%s\n' \
+            android.permission.FOREGROUND_SERVICE \
+            android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK \
+            android.permission.POST_NOTIFICATIONS \
+            android.permission.WAKE_LOCK \
+            com.bilaldev61.listenly.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION | sort)
+          if [ "$perms" != "$allowed" ]; then
+            echo "::error::App permissions changed. Allowed: $allowed"; exit 1
+          fi
+          badge=$("$aapt2" dump badging "$apk")
+          if echo "$badge" | grep -q "application-debuggable"; then
+            echo "::error::Release build is debuggable"; exit 1
+          fi
+          manifest=$("$aapt2" dump xmltree --file AndroidManifest.xml "$apk")
+          echo "$manifest" | grep -q 'allowBackup.*=false' || { echo "::error::allowBackup must be false"; exit 1; }
+          echo "$manifest" | grep -q 'usesCleartextTraffic.*=false' || { echo "::error::usesCleartextTraffic must be false"; exit 1; }
+          echo "Release build passes the security guard."
