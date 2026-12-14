@@ -15,7 +15,7 @@ class LibraryScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Listenly'),
+        title: const Text('Audo'),
         actions: [
           IconButton(
             tooltip: 'Settings',
@@ -124,7 +124,7 @@ class _EmptyLibrary extends StatelessWidget {
             Text('Your books, read aloud', style: theme.textTheme.headlineSmall),
             const SizedBox(height: 8),
             Text(
-              'Add a PDF book and Listenly reads it to you, '
+              'Add a PDF book and Audo reads it to you, '
               'remembering where you stopped.\n'
               'Your books stay on this phone.',
               textAlign: TextAlign.center,
@@ -238,7 +238,7 @@ class _BookCard extends StatelessWidget {
       context: context,
       builder: (d) => AlertDialog(
         title: const Text('Remove this book?'),
-        content: Text('"${book.title}" and your place in it will be removed from Listenly. '
+        content: Text('"${book.title}" and your place in it will be removed from Audo. '
             'The original PDF on your phone is not touched.'),
         actions: [
           TextButton(onPressed: () => Navigator.pop(d, false), child: const Text('Cancel')),

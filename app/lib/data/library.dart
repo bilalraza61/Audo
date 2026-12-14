@@ -90,7 +90,7 @@ class Library {
   /// the picked file, or null if the user cancelled.
   ///
   /// Least privilege: read-only, one-time access to the one file picked;
-  /// Listenly never keeps a lasting permission to the user's files.
+  /// Audo never keeps a lasting permission to the user's files.
   Future<PlatformFile?> pickPdf() async {
     final files = await FilePicker.pickFiles(
       type: FileType.custom,

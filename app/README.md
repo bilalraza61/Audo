@@ -1,4 +1,4 @@
-# Listenly
+# Audo
 
 Turn any PDF book into an audiobook. Developer notes; the overview is in [../README.md](../README.md).
 
@@ -45,7 +45,7 @@ After changing `lib/data/database.dart`: `dart run build_runner build`.
 
 ## Security and privacy
 
-| Risk | What Listenly does |
+| Risk | What Audo does |
 |---|---|
 | Books leaving the phone | No `INTERNET` permission. It is explicitly *removed* in the manifest, so a future library can't add it. No account, ads or analytics. |
 | Access to the user's files | No storage permissions. Files come through the system picker with one-time, read-only access (no lasting grant). |
@@ -67,5 +67,5 @@ Not encrypted: the book files themselves (the PDF copy and its extracted text in
 
 - Scanned PDFs are rejected with a message (OCR is planned for a later version).
 - Pausing and resuming restarts the current sentence (TTS can't resume mid-sentence).
-- Headset buttons may not reach Listenly: Android sends them to the app producing the sound, which is the phone's TTS engine. The notification and lock-screen buttons work.
+- Headset buttons may not reach Audo: Android sends them to the app producing the sound, which is the phone's TTS engine. The notification and lock-screen buttons work.
 - Urdu books are untested (needs a real Urdu PDF).

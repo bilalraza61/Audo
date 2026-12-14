@@ -19,7 +19,7 @@
     <uses-permission android:name="android.permission.READ_MEDIA_AUDIO" tools:node="remove"/>
 
     <application
-        android:label="Listenly"
+        android:label="Audo"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher"
         android:allowBackup="false"
@@ -60,7 +60,7 @@
             </intent-filter>
         </receiver>
 
-        <!-- Pulled in by a PDF library for opening links; Listenly never shows
+        <!-- Pulled in by a PDF library for opening links; Audo never shows
              web pages, so it is removed. -->
         <activity android:name="io.flutter.plugins.urllauncher.WebViewActivity" tools:node="remove"/>
 

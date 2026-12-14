@@ -1,10 +1,10 @@
-# Listenly
+# Audo
 
 **Turn PDF books into audiobooks on your Android phone.**
 
-Listenly reads your PDF books aloud with your phone's built-in voices. It skips page
+Audo reads your PDF books aloud with your phone's built-in voices. It skips page
 numbers and headers, remembers where you stopped, and keeps reading with the screen
-off. Everything happens on the phone. Listenly can't use the internet, and your books
+off. Everything happens on the phone. Audo can't use the internet, and your books
 never leave your device.
 
 [**⬇ Download the latest APK**](https://github.com/bilalraza61/Audo/releases/latest)
@@ -38,7 +38,7 @@ To report a security problem, see [SECURITY.md](SECURITY.md).
 
 ## Install
 
-1. Download `Listenly-…-arm64-v8a.apk` from the
+1. Download `Audo-…-arm64-v8a.apk` from the
    [latest release](https://github.com/bilalraza61/Audo/releases/latest). On older or
    very cheap phones where it won't install, use the `armeabi-v7a` one.
 2. Open it on your phone. Android asks you to allow installs from your browser or

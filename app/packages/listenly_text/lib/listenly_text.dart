@@ -1,4 +1,4 @@
-/// Text cleaning and the sentence/paragraph/chapter model for Listenly.
+/// Text cleaning and the sentence/paragraph/chapter model for Audo.
 library;
 
 export 'src/book_text.dart';

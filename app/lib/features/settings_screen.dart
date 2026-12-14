@@ -40,7 +40,7 @@ class SettingsScreen extends StatelessWidget {
             leading: Icon(Icons.lock_outline),
             title: Text('Your books stay on this phone'),
             subtitle: Text(
-              'Listenly has no account, no ads and no tracking, and cannot use the '
+              'Audo has no account, no ads and no tracking, and cannot use the '
               'internet. Your library is stored encrypted, and books are not '
               'included in backups. Voices marked '
               '"online" are the exception: they send the text being read to '
@@ -61,7 +61,7 @@ class SettingsScreen extends StatelessWidget {
           const _SectionTitle('About'),
           const ListTile(
             leading: Icon(Icons.info_outline),
-            title: Text('Listenly'),
+            title: Text('Audo'),
             subtitle: Text('Turn any PDF book into an audiobook. Version 1.0'),
           ),
         ],

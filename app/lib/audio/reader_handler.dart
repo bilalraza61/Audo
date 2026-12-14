@@ -49,7 +49,7 @@ class ReaderHandler extends BaseAudioHandler with SeekHandler {
   final speed = ValueNotifier<double>(1.0);
   final sleep = ValueNotifier<SleepTimer>(const SleepOff());
 
-  /// Privacy: show "Listenly" instead of the book and chapter title on the
+  /// Privacy: show "Audo" instead of the book and chapter title on the
   /// lock screen and in the notification.
   final hideTitle = ValueNotifier<bool>(false);
 
@@ -418,7 +418,7 @@ class ReaderHandler extends BaseAudioHandler with SeekHandler {
       id: 'book-${b.id}',
       title: hide ? 'Audiobook' : b.title,
       album: hide ? null : (c >= 0 ? t.chapters[c].title : null),
-      artist: 'Listenly',
+      artist: 'Audo',
       duration: t.remainingAt(0),
     ));
   }
