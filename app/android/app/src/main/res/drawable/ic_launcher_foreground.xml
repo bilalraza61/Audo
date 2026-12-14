@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Listenly launcher icon: headphones over an open book. 108dp canvas,
+     artwork kept inside the 66dp safe zone. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <!-- headband -->
+    <path android:fillColor="#00000000" android:strokeColor="#FFFFFF"
+        android:strokeWidth="5" android:strokeLineCap="round"
+        android:pathData="M31,58 L31,52 A23,23 0 0 1 77,52 L77,58"/>
+    <!-- ear cups -->
+    <path android:fillColor="#FFFFFF"
+        android:pathData="M26,56 h10 a3,3 0 0 1 3,3 v12 a3,3 0 0 1 -3,3 h-7 a6,6 0 0 1 -6,-6 v-9 a3,3 0 0 1 3,-3 z"/>
+    <path android:fillColor="#FFFFFF"
+        android:pathData="M82,56 h-10 a3,3 0 0 0 -3,3 v12 a3,3 0 0 0 3,3 h7 a6,6 0 0 0 6,-6 v-9 a3,3 0 0 0 -3,-3 z"/>
+    <!-- open book -->
+    <path android:fillColor="#FFFFFF"
+        android:pathData="M42,62 C46,60 50,60 53,62 L53,80 C50,78 46,78 42,80 Z"/>
+    <path android:fillColor="#FFFFFF"
+        android:pathData="M66,62 C62,60 58,60 55,62 L55,80 C58,78 62,78 66,80 Z"/>
+</vector>
