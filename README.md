@@ -9,13 +9,6 @@ never leave your device.
 
 [**⬇ Download the latest APK**](https://github.com/bilalraza61/Audo/releases/latest)
 
-<p>
-  <img src="docs/screenshots/library.png" width="200" alt="Library: books with chapter, progress and time left">
-  <img src="docs/screenshots/player.png" width="200" alt="Player: the sentence being read is highlighted">
-  <img src="docs/screenshots/chapters.png" width="200" alt="Chapter list">
-  <img src="docs/screenshots/settings.png" width="200" alt="Settings: voices and privacy">
-</p>
-
 ## Features
 
 - **Any PDF with real text:** add a book from your phone's files. Scanned PDFs
