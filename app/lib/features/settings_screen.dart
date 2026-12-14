@@ -62,7 +62,7 @@ class SettingsScreen extends StatelessWidget {
           const ListTile(
             leading: Icon(Icons.info_outline),
             title: Text('Audo'),
-            subtitle: Text('Turn any PDF book into an audiobook. Version 1.0'),
+            subtitle: Text('Turn any PDF book into an audiobook. Version 1.0.1'),
           ),
         ],
       ),
