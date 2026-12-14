@@ -25,16 +25,16 @@ jobs:
       - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
         with:
           channel: stable
+      - name: Get packages
+        run: |
+          (cd app/packages/listenly_text && dart pub get)
+          (cd app && flutter pub get)
       - name: Analyze app
         working-directory: app
-        run: |
-          flutter pub get
-          flutter analyze
+        run: flutter analyze
       - name: Text cleaner tests (incl. hostile-input tests)
         working-directory: app/packages/listenly_text
-        run: |
-          dart pub get
-          dart test
+        run: dart test
 
   release-guard:
     name: Release build security guard
