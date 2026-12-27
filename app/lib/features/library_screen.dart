@@ -1,6 +1,7 @@
 import 'package:audio_service/audio_service.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../app/book_cover.dart';
 import '../app/format.dart';
 import '../app/services.dart';
 import '../data/library.dart';
@@ -177,15 +178,7 @@ class _ContinueReading extends StatelessWidget {
             padding: const EdgeInsets.all(20),
             child: Row(
               children: [
-                Container(
-                  width: 56,
-                  height: 72,
-                  decoration: BoxDecoration(
-                    color: cs.primary.withValues(alpha: 0.15),
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: Icon(Icons.headphones_rounded, size: 32, color: cs.primary),
-                ),
+                BookCover(title: book.title, width: 56, height: 72),
                 const SizedBox(width: 16),
                 Expanded(
                   child: Column(
@@ -335,7 +328,7 @@ class _BookCard extends StatelessWidget {
             padding: const EdgeInsets.fromLTRB(16, 14, 4, 16),
             child: Row(
               children: [
-                _BookIcon(progress: done ? 1.0 : book.progress, done: done),
+                BookCover(title: book.title, done: done),
                 const SizedBox(width: 16),
                 Expanded(
                   child: Column(
@@ -444,35 +437,52 @@ class _BookCard extends StatelessWidget {
   }
 }
 
-// ----------------------------------------------------------- book icon --
+// ---------------------------------------------------------- book cover --
 
-class _BookIcon extends StatelessWidget {
-  const _BookIcon({required this.progress, required this.done});
-  final double progress;
+/// A small generated book cover with gradient and initials.
+class BookCover extends StatelessWidget {
+  const BookCover({super.key, required this.title, this.width = 52, this.height = 68, this.done = false});
+  final String title;
+  final double width;
+  final double height;
   final bool done;
 
   @override
   Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
-    return SizedBox(
-      width: 52,
-      height: 68,
-      child: Stack(
-        alignment: Alignment.center,
-        children: [
-          Container(
-            decoration: BoxDecoration(
-              color: done ? cs.tertiaryContainer : cs.primaryContainer,
-              borderRadius: BorderRadius.circular(10),
-            ),
-          ),
-          Icon(
-            done ? Icons.check_rounded : Icons.menu_book_rounded,
-            color: done ? cs.onTertiaryContainer : cs.onPrimaryContainer,
-            size: 28,
+    final (c1, c2) = coverColors(title);
+    final initials = coverInitials(title);
+    final fontSize = width * 0.28;
+    return Container(
+      width: width,
+      height: height,
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: done ? [c1.withValues(alpha: 0.5), c2.withValues(alpha: 0.5)] : [c1, c2],
+        ),
+        borderRadius: BorderRadius.circular(width * 0.18),
+        boxShadow: [
+          BoxShadow(
+            color: c1.withValues(alpha: 0.3),
+            blurRadius: 8,
+            offset: const Offset(0, 3),
           ),
         ],
       ),
+      child: done
+          ? const Icon(Icons.check_rounded, color: Colors.white, size: 28)
+          : Center(
+              child: Text(
+                initials,
+                style: TextStyle(
+                  color: Colors.white,
+                  fontSize: fontSize,
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: 1,
+                ),
+              ),
+            ),
     );
   }
 }
@@ -504,15 +514,7 @@ class MiniPlayer extends StatelessWidget {
                 padding: const EdgeInsets.fromLTRB(16, 10, 8, 10),
                 child: Row(
                   children: [
-                    Container(
-                      width: 40,
-                      height: 40,
-                      decoration: BoxDecoration(
-                        color: cs.primaryContainer,
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                      child: Icon(Icons.headphones_rounded, size: 22, color: cs.primary),
-                    ),
+                    BookCover(title: book.title, width: 40, height: 40),
                     const SizedBox(width: 12),
                     Expanded(
                       child: Column(

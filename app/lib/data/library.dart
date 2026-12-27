@@ -12,7 +12,7 @@ import 'package:path_provider/path_provider.dart';
 import '../services/pdf_importer.dart';
 import 'database.dart';
 
-export 'database.dart' show Book;
+export 'database.dart' show Book, Bookmark;
 
 /// Bump when the text cleaner changes in a way worth re-processing books.
 const cleanerVersion = 2;
@@ -237,10 +237,47 @@ class Library {
   }
 
   Future<void> delete(Book b) async {
+    await deleteBookmarksFor(b.id);
     await (db.delete(db.books)..where((x) => x.id.equals(b.id))).go();
     await PdfImporter.deleteQuietly(b.pdfPath);
     await PdfImporter.deleteQuietly('${b.pdfPath}.raw.txt');
     await PdfImporter.deleteQuietly(b.contentPath);
+  }
+
+  // ----------------------------------------------------------- bookmarks --
+
+  Future<List<Bookmark>> bookmarksFor(int bookId) async {
+    final q = db.select(db.bookmarks)
+      ..where((b) => b.bookId.equals(bookId))
+      ..orderBy([(b) => OrderingTerm.asc(b.sentence)]);
+    return q.get();
+  }
+
+  Stream<List<Bookmark>> watchBookmarks(int bookId) {
+    final q = db.select(db.bookmarks)
+      ..where((b) => b.bookId.equals(bookId))
+      ..orderBy([(b) => OrderingTerm.asc(b.sentence)]);
+    return q.watch();
+  }
+
+  Future<Bookmark> addBookmark(int bookId, int sentence, String label) async {
+    final id = await db.into(db.bookmarks).insert(
+      BookmarksCompanion.insert(
+        bookId: bookId,
+        sentence: sentence,
+        label: Value(label),
+        createdAt: DateTime.now(),
+      ),
+    );
+    return (await (db.select(db.bookmarks)..where((b) => b.id.equals(id))).getSingle());
+  }
+
+  Future<void> deleteBookmark(int id) async {
+    await (db.delete(db.bookmarks)..where((b) => b.id.equals(id))).go();
+  }
+
+  Future<void> deleteBookmarksFor(int bookId) async {
+    await (db.delete(db.bookmarks)..where((b) => b.bookId.equals(bookId))).go();
   }
 
   // ------------------------------------------------------------- settings --

@@ -5,10 +5,48 @@ import 'package:flutter/gestures.dart';
 import 'package:listenly_text/listenly_text.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../app/book_cover.dart';
 import '../app/format.dart';
 import '../app/services.dart';
 import '../audio/reader_handler.dart';
 import '../data/library.dart';
+import 'library_screen.dart' show BookCover;
+
+/// Reading theme colors for the read-along view.
+enum ReadingTheme {
+  system('System'),
+  sepia('Sepia'),
+  dark('Dark'),
+  cream('Cream');
+
+  const ReadingTheme(this.label);
+  final String label;
+}
+
+(Color bg, Color text, Color highlight, Color highlightText) _themeColors(
+    ReadingTheme t, ColorScheme cs) {
+  return switch (t) {
+    ReadingTheme.system => (cs.surface, cs.onSurface, cs.primaryContainer, cs.onPrimaryContainer),
+    ReadingTheme.sepia => (
+      const Color(0xFFF4E8D1),
+      const Color(0xFF5B4636),
+      const Color(0xFFE6C9A0),
+      const Color(0xFF3E2F22),
+    ),
+    ReadingTheme.dark => (
+      const Color(0xFF1A1A2E),
+      const Color(0xFFCCC9DC),
+      const Color(0xFF2D2D52),
+      const Color(0xFFE0DDEE),
+    ),
+    ReadingTheme.cream => (
+      const Color(0xFFFFF8F0),
+      const Color(0xFF4A4A4A),
+      const Color(0xFFFFE8CC),
+      const Color(0xFF3A3A3A),
+    ),
+  };
+}
 
 class PlayerScreen extends StatefulWidget {
   const PlayerScreen({super.key, required this.book});
@@ -23,11 +61,21 @@ class _PlayerScreenState extends State<PlayerScreen> {
   String? _error;
   bool _readAlong = true;
   double _fontSize = 19;
+  ReadingTheme _readingTheme = ReadingTheme.system;
+  bool _showedCompletion = false;
 
   @override
   void initState() {
     super.initState();
     _load();
+    player.playbackState.listen(_checkCompletion);
+  }
+
+  void _checkCompletion(PlaybackState state) {
+    if (state.processingState == AudioProcessingState.completed && !_showedCompletion) {
+      _showedCompletion = true;
+      if (mounted) _showCompletionDialog();
+    }
   }
 
   Future<void> _load() async {
@@ -35,11 +83,16 @@ class _PlayerScreenState extends State<PlayerScreen> {
       await player.openBook(widget.book);
       final ra = await library.getSetting('readAlong');
       final fs = double.tryParse(await library.getSetting('fontSize') ?? '');
+      final rt = await library.getSetting('readingTheme');
       if (!mounted) return;
       setState(() {
         _text = player.text;
         _readAlong = ra != 'false';
         if (fs != null) _fontSize = fs.clamp(14, 32);
+        if (rt != null) {
+          _readingTheme = ReadingTheme.values.where((t) => t.name == rt).firstOrNull ??
+              ReadingTheme.system;
+        }
       });
     } catch (e) {
       if (mounted) setState(() => _error = 'This book could not be opened.');
@@ -51,6 +104,47 @@ class _PlayerScreenState extends State<PlayerScreen> {
     library.setSetting('readAlong', '$_readAlong');
   }
 
+  void _setReadingTheme(ReadingTheme t) {
+    setState(() => _readingTheme = t);
+    library.setSetting('readingTheme', t.name);
+  }
+
+  void _showCompletionDialog() {
+    final cs = Theme.of(context).colorScheme;
+    showDialog<void>(
+      context: context,
+      builder: (c) => AlertDialog(
+        icon: Container(
+          width: 72,
+          height: 72,
+          decoration: BoxDecoration(
+            color: cs.primaryContainer,
+            shape: BoxShape.circle,
+          ),
+          child: Icon(Icons.celebration_rounded, size: 36, color: cs.primary),
+        ),
+        title: const Text('Book finished!'),
+        content: Text(
+          'You\u2019ve listened to all of "${widget.book.title}". Great job!',
+          textAlign: TextAlign.center,
+        ),
+        actions: [
+          TextButton(
+            onPressed: () {
+              Navigator.pop(c);
+              player.jumpTo(0);
+            },
+            child: const Text('Listen again'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(c),
+            child: const Text('Done'),
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final text = _text;
@@ -58,6 +152,18 @@ class _PlayerScreenState extends State<PlayerScreen> {
       appBar: AppBar(
         title: Text(widget.book.title, maxLines: 1, overflow: TextOverflow.ellipsis),
         actions: [
+          if (text != null)
+            IconButton(
+              tooltip: 'Search in book',
+              icon: const Icon(Icons.search_rounded),
+              onPressed: () => _showSearch(context, text),
+            ),
+          if (text != null)
+            IconButton(
+              tooltip: 'Bookmarks',
+              icon: const Icon(Icons.bookmark_outline_rounded),
+              onPressed: () => _showBookmarks(context, widget.book, text),
+            ),
           if (text != null && text.chapters.isNotEmpty)
             IconButton(
               tooltip: 'Chapters',
@@ -65,23 +171,55 @@ class _PlayerScreenState extends State<PlayerScreen> {
               onPressed: () => _showChapters(context, text),
             ),
           if (_readAlong)
-            PopupMenuButton<double>(
-              tooltip: 'Text size',
-              icon: const Icon(Icons.format_size_rounded),
-              initialValue: _fontSize,
-              onSelected: (v) {
-                setState(() => _fontSize = v);
-                library.setSetting('fontSize', '$v');
-              },
+            PopupMenuButton<dynamic>(
+              tooltip: 'Reading options',
+              icon: const Icon(Icons.tune_rounded),
               itemBuilder: (_) => [
+                const PopupMenuItem(enabled: false, child: Text('Text size')),
                 for (final (label, size) in const [
                   ('Small', 16.0),
                   ('Medium', 19.0),
                   ('Large', 23.0),
                   ('Extra large', 28.0),
                 ])
-                  PopupMenuItem(value: size, child: Text(label, style: TextStyle(fontSize: size))),
+                  PopupMenuItem(
+                    value: size,
+                    child: Row(
+                      children: [
+                        if ((_fontSize - size).abs() < 0.1)
+                          Icon(Icons.check, size: 18, color: Theme.of(context).colorScheme.primary)
+                        else
+                          const SizedBox(width: 18),
+                        const SizedBox(width: 8),
+                        Text(label, style: TextStyle(fontSize: size.clamp(14, 20))),
+                      ],
+                    ),
+                  ),
+                const PopupMenuDivider(),
+                const PopupMenuItem(enabled: false, child: Text('Reading theme')),
+                for (final t in ReadingTheme.values)
+                  PopupMenuItem(
+                    value: t,
+                    child: Row(
+                      children: [
+                        if (_readingTheme == t)
+                          Icon(Icons.check, size: 18, color: Theme.of(context).colorScheme.primary)
+                        else
+                          const SizedBox(width: 18),
+                        const SizedBox(width: 8),
+                        Text(t.label),
+                      ],
+                    ),
+                  ),
               ],
+              onSelected: (v) {
+                if (v is double) {
+                  setState(() => _fontSize = v);
+                  library.setSetting('fontSize', '$v');
+                } else if (v is ReadingTheme) {
+                  _setReadingTheme(v);
+                }
+              },
             ),
           IconButton(
             tooltip: _readAlong ? 'Hide text' : 'Show text',
@@ -113,10 +251,15 @@ class _PlayerScreenState extends State<PlayerScreen> {
               children: [
                 Expanded(
                   child: _readAlong
-                      ? ReadAlongView(text: text, fontSize: _fontSize)
+                      ? ReadAlongView(
+                          text: text,
+                          fontSize: _fontSize,
+                          readingTheme: _readingTheme,
+                          bookId: widget.book.id,
+                        )
                       : _NowReading(book: widget.book, text: text),
                 ),
-                _Controls(text: text),
+                _Controls(text: text, bookId: widget.book.id),
               ],
             ),
     );
@@ -134,6 +277,7 @@ class _NowReading extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final cs = theme.colorScheme;
+    final (c1, c2) = coverColors(book.title);
     return ValueListenableBuilder<int>(
       valueListenable: player.index,
       builder: (_, i, _) {
@@ -144,72 +288,41 @@ class _NowReading extends StatelessWidget {
               begin: Alignment.topCenter,
               end: Alignment.bottomCenter,
               colors: [
-                cs.primaryContainer.withValues(alpha: 0.3),
+                c1.withValues(alpha: 0.15),
                 cs.surface,
               ],
             ),
           ),
-          child: Padding(
-            padding: const EdgeInsets.all(32),
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Container(
-                  width: 160,
-                  height: 200,
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
-                      colors: [
-                        cs.primaryContainer,
-                        cs.primary.withValues(alpha: 0.3),
-                      ],
-                    ),
-                    borderRadius: BorderRadius.circular(20),
-                    boxShadow: [
-                      BoxShadow(
-                        color: cs.primary.withValues(alpha: 0.2),
-                        blurRadius: 24,
-                        offset: const Offset(0, 8),
-                      ),
-                    ],
-                  ),
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Icon(Icons.headphones_rounded, size: 56, color: cs.primary),
-                      const SizedBox(height: 8),
-                      Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 12),
-                        child: Text(
-                          book.title,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          textAlign: TextAlign.center,
-                          style: theme.textTheme.labelSmall?.copyWith(
-                            color: cs.onPrimaryContainer.withValues(alpha: 0.7),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 28),
-                Text(book.title,
-                    textAlign: TextAlign.center,
-                    style: theme.textTheme.titleLarge?.copyWith(
-                      color: cs.onSurface,
-                    )),
-                if (c >= 0) ...[
-                  const SizedBox(height: 6),
-                  Text(text.chapters[c].title,
+          child: GestureDetector(
+            onDoubleTap: player.togglePlay,
+            behavior: HitTestBehavior.opaque,
+            child: Padding(
+              padding: const EdgeInsets.all(32),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  BookCover(title: book.title, width: 150, height: 200),
+                  const SizedBox(height: 28),
+                  Text(book.title,
                       textAlign: TextAlign.center,
-                      style: theme.textTheme.bodyMedium?.copyWith(
-                        color: cs.onSurfaceVariant,
+                      style: theme.textTheme.titleLarge?.copyWith(
+                        color: cs.onSurface,
+                      )),
+                  if (c >= 0) ...[
+                    const SizedBox(height: 6),
+                    Text(text.chapters[c].title,
+                        textAlign: TextAlign.center,
+                        style: theme.textTheme.bodyMedium?.copyWith(
+                          color: cs.onSurfaceVariant,
+                        )),
+                  ],
+                  const SizedBox(height: 12),
+                  Text('Double-tap to play / pause',
+                      style: theme.textTheme.labelSmall?.copyWith(
+                        color: cs.onSurfaceVariant.withValues(alpha: 0.5),
                       )),
                 ],
-              ],
+              ),
             ),
           ),
         );
@@ -220,12 +333,18 @@ class _NowReading extends StatelessWidget {
 
 // -------------------------------------------------------------- read along --
 
-/// Shows the text around the current sentence, highlights the sentence being
-/// read, and starts reading from any sentence you tap.
 class ReadAlongView extends StatefulWidget {
-  const ReadAlongView({super.key, required this.text, this.fontSize = 19});
+  const ReadAlongView({
+    super.key,
+    required this.text,
+    this.fontSize = 19,
+    this.readingTheme = ReadingTheme.system,
+    required this.bookId,
+  });
   final BookText text;
   final double fontSize;
+  final ReadingTheme readingTheme;
+  final int bookId;
 
   @override
   State<ReadAlongView> createState() => _ReadAlongViewState();
@@ -236,7 +355,6 @@ class _ReadAlongViewState extends State<ReadAlongView> {
   final _scroll = ScrollController();
   final _recognizers = <TapGestureRecognizer>[];
 
-  /// Paragraph window shown: [_from, _to).
   int _from = 0, _to = 0;
   int _shownParagraph = -1;
   DateTime _userScrolledAt = DateTime(2000);
@@ -304,9 +422,14 @@ class _ReadAlongViewState extends State<ReadAlongView> {
 
     final theme = Theme.of(context);
     final cs = theme.colorScheme;
+    final (bgColor, textColor, hlBg, hlText) = _themeColors(widget.readingTheme, cs);
     final current = player.index.value;
     final currentP = text.paragraphOf(current);
-    final base = theme.textTheme.bodyLarge!.copyWith(fontSize: widget.fontSize, height: 1.6);
+    final base = theme.textTheme.bodyLarge!.copyWith(
+      fontSize: widget.fontSize,
+      height: 1.6,
+      color: textColor,
+    );
     final isUrdu = (player.book?.language ?? 'en') == 'ur';
     final chapterStarts = {for (final c in text.chapters) c.sentence};
 
@@ -331,11 +454,8 @@ class _ReadAlongViewState extends State<ReadAlongView> {
           text: '${text.sentences[s]} ',
           recognizer: r,
           style: isCurrent
-              ? TextStyle(
-                  backgroundColor: cs.primaryContainer,
-                  color: cs.onPrimaryContainer,
-                )
-              : null,
+              ? TextStyle(backgroundColor: hlBg, color: hlText)
+              : TextStyle(color: textColor),
         ));
       }
       children.add(Padding(
@@ -343,7 +463,9 @@ class _ReadAlongViewState extends State<ReadAlongView> {
         padding: EdgeInsets.only(bottom: 16, top: isHeading ? 16 : 0),
         child: Text.rich(
           TextSpan(children: spans),
-          style: isHeading ? theme.textTheme.titleLarge : base,
+          style: isHeading
+              ? theme.textTheme.titleLarge!.copyWith(color: textColor)
+              : base,
           textDirection: isUrdu ? TextDirection.rtl : TextDirection.ltr,
           textAlign: isUrdu ? TextAlign.right : TextAlign.start,
         ),
@@ -364,27 +486,33 @@ class _ReadAlongViewState extends State<ReadAlongView> {
         _userScrolledAt = DateTime.now();
         return false;
       },
-      child: Stack(
-        children: [
-          SingleChildScrollView(
-            controller: _scroll,
-            padding: const EdgeInsets.fromLTRB(20, 16, 20, 48),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: children),
+      child: GestureDetector(
+        onDoubleTap: player.togglePlay,
+        child: Container(
+          color: bgColor,
+          child: Stack(
+            children: [
+              SingleChildScrollView(
+                controller: _scroll,
+                padding: const EdgeInsets.fromLTRB(20, 16, 20, 48),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: children),
+              ),
+              Positioned(
+                right: 16,
+                bottom: 8,
+                child: ActionChip(
+                  avatar: const Icon(Icons.my_location, size: 18),
+                  label: const Text('Current'),
+                  onPressed: () {
+                    _userScrolledAt = DateTime(2000);
+                    setState(() => _recenter(text.paragraphOf(player.index.value)));
+                    _scrollToCurrentSoon();
+                  },
+                ),
+              ),
+            ],
           ),
-          Positioned(
-            right: 16,
-            bottom: 8,
-            child: ActionChip(
-              avatar: const Icon(Icons.my_location, size: 18),
-              label: const Text('Current'),
-              onPressed: () {
-                _userScrolledAt = DateTime(2000);
-                setState(() => _recenter(text.paragraphOf(player.index.value)));
-                _scrollToCurrentSoon();
-              },
-            ),
-          ),
-        ],
+        ),
       ),
     );
   }
@@ -399,8 +527,9 @@ class _ReadAlongViewState extends State<ReadAlongView> {
 // --------------------------------------------------------------- controls --
 
 class _Controls extends StatelessWidget {
-  const _Controls({required this.text});
+  const _Controls({required this.text, required this.bookId});
   final BookText text;
+  final int bookId;
 
   @override
   Widget build(BuildContext context) {
@@ -492,31 +621,77 @@ class _Controls extends StatelessWidget {
                 ],
               ),
               const SizedBox(height: 8),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                children: [
-                  ValueListenableBuilder<double>(
-                    valueListenable: player.speed,
-                    builder: (_, s, _) => ActionChip(
-                      avatar: const Icon(Icons.speed_rounded, size: 18),
-                      label: Text(formatSpeed(s)),
-                      onPressed: () => _showSpeed(context),
+              SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: Row(
+                  children: [
+                    ValueListenableBuilder<double>(
+                      valueListenable: player.speed,
+                      builder: (_, s, _) => ActionChip(
+                        avatar: const Icon(Icons.speed_rounded, size: 18),
+                        label: Text(formatSpeed(s)),
+                        onPressed: () => _showSpeed(context),
+                      ),
                     ),
-                  ),
-                  _SleepChip(text: text),
-                  if (text.chapters.isNotEmpty)
+                    const SizedBox(width: 8),
+                    _SleepChip(text: text),
+                    const SizedBox(width: 8),
                     ActionChip(
-                      avatar: const Icon(Icons.skip_next_rounded, size: 18),
-                      label: const Text('Next chapter'),
-                      onPressed: player.nextChapter,
+                      avatar: const Icon(Icons.bookmark_add_outlined, size: 18),
+                      label: const Text('Bookmark'),
+                      onPressed: () => _addBookmark(context),
                     ),
-                ],
+                    if (text.chapters.isNotEmpty) ...[
+                      const SizedBox(width: 8),
+                      ActionChip(
+                        avatar: const Icon(Icons.skip_next_rounded, size: 18),
+                        label: const Text('Next chapter'),
+                        onPressed: player.nextChapter,
+                      ),
+                    ],
+                  ],
+                ),
               ),
             ],
           ),
         ),
       ),
     );
+  }
+
+  void _addBookmark(BuildContext context) async {
+    final sentence = player.index.value;
+    final preview = text.sentences[sentence.clamp(0, text.length - 1)];
+    final truncated = preview.length > 60 ? '${preview.substring(0, 60)}\u2026' : preview;
+    final c = TextEditingController(text: truncated);
+    final label = await showDialog<String>(
+      context: context,
+      builder: (d) => AlertDialog(
+        title: const Text('Add bookmark'),
+        content: TextField(
+          controller: c,
+          autofocus: true,
+          textCapitalization: TextCapitalization.sentences,
+          decoration: const InputDecoration(
+            border: OutlineInputBorder(),
+            labelText: 'Label (optional)',
+          ),
+          maxLines: 2,
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(d), child: const Text('Cancel')),
+          FilledButton(onPressed: () => Navigator.pop(d, c.text), child: const Text('Save')),
+        ],
+      ),
+    );
+    c.dispose();
+    if (label == null) return;
+    await library.addBookmark(bookId, sentence, label);
+    if (context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Bookmark saved'), duration: Duration(seconds: 2)),
+      );
+    }
   }
 }
 
@@ -667,7 +842,6 @@ void _showSpeed(BuildContext context) {
   );
 }
 
-/// Applies the speed when the finger is lifted, not on every tick.
 class _SpeedSlider extends StatefulWidget {
   const _SpeedSlider({required this.initial});
   final double initial;
@@ -802,4 +976,249 @@ void _showChapters(BuildContext context, BookText text) {
       ),
     ),
   );
+}
+
+// ---------------------------------------------------------------- search --
+
+void _showSearch(BuildContext context, BookText text) {
+  showModalBottomSheet<void>(
+    context: context,
+    isScrollControlled: true,
+    builder: (c) => DraggableScrollableSheet(
+      expand: false,
+      initialChildSize: 0.7,
+      maxChildSize: 0.95,
+      builder: (_, scroll) => _SearchSheet(text: text, scroll: scroll),
+    ),
+  );
+}
+
+class _SearchSheet extends StatefulWidget {
+  const _SearchSheet({required this.text, required this.scroll});
+  final BookText text;
+  final ScrollController scroll;
+
+  @override
+  State<_SearchSheet> createState() => _SearchSheetState();
+}
+
+class _SearchSheetState extends State<_SearchSheet> {
+  final _controller = TextEditingController();
+  List<int> _results = [];
+
+  void _search(String query) {
+    if (query.length < 2) {
+      setState(() => _results = []);
+      return;
+    }
+    final q = query.toLowerCase();
+    final matches = <int>[];
+    for (var i = 0; i < widget.text.length && matches.length < 100; i++) {
+      if (widget.text.sentences[i].toLowerCase().contains(q)) {
+        matches.add(i);
+      }
+    }
+    setState(() => _results = matches);
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    final theme = Theme.of(context);
+    return Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+          child: TextField(
+            controller: _controller,
+            autofocus: true,
+            decoration: InputDecoration(
+              hintText: 'Search in book\u2026',
+              prefixIcon: const Icon(Icons.search_rounded),
+              border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
+              suffixIcon: _controller.text.isNotEmpty
+                  ? IconButton(
+                      icon: const Icon(Icons.clear),
+                      onPressed: () {
+                        _controller.clear();
+                        _search('');
+                      },
+                    )
+                  : null,
+            ),
+            onChanged: _search,
+          ),
+        ),
+        if (_results.isEmpty && _controller.text.length >= 2)
+          Padding(
+            padding: const EdgeInsets.all(24),
+            child: Text('No results found', style: theme.textTheme.bodyMedium?.copyWith(
+              color: cs.onSurfaceVariant,
+            )),
+          )
+        else
+          Expanded(
+            child: ListView.builder(
+              controller: widget.scroll,
+              itemCount: _results.length,
+              itemBuilder: (_, i) {
+                final s = _results[i];
+                final sentence = widget.text.sentences[s];
+                final ch = widget.text.chapterOf(s);
+                return ListTile(
+                  leading: Icon(Icons.format_quote_rounded, color: cs.primary),
+                  title: Text(sentence,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis),
+                  subtitle: ch >= 0
+                      ? Text(widget.text.chapters[ch].title,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.bodySmall)
+                      : null,
+                  trailing: Text(formatPercent(widget.text.progressAt(s)),
+                      style: theme.textTheme.bodySmall),
+                  onTap: () {
+                    player.jumpTo(s);
+                    Navigator.pop(context);
+                  },
+                );
+              },
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+// ------------------------------------------------------------- bookmarks --
+
+void _showBookmarks(BuildContext context, Book book, BookText text) {
+  showModalBottomSheet<void>(
+    context: context,
+    isScrollControlled: true,
+    builder: (c) => DraggableScrollableSheet(
+      expand: false,
+      initialChildSize: 0.6,
+      maxChildSize: 0.9,
+      builder: (_, scroll) => _BookmarksSheet(book: book, text: text, scroll: scroll),
+    ),
+  );
+}
+
+class _BookmarksSheet extends StatelessWidget {
+  const _BookmarksSheet({required this.book, required this.text, required this.scroll});
+  final Book book;
+  final BookText text;
+  final ScrollController scroll;
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    final theme = Theme.of(context);
+    return Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(24, 16, 24, 8),
+          child: Row(
+            children: [
+              Icon(Icons.bookmark_rounded, color: cs.primary),
+              const SizedBox(width: 12),
+              Text('Bookmarks', style: theme.textTheme.titleLarge),
+            ],
+          ),
+        ),
+        const Divider(),
+        Expanded(
+          child: StreamBuilder<List<Bookmark>>(
+            stream: library.watchBookmarks(book.id),
+            builder: (_, snap) {
+              final bm = snap.data;
+              if (bm == null) return const Center(child: CircularProgressIndicator());
+              if (bm.isEmpty) {
+                return Center(
+                  child: Padding(
+                    padding: const EdgeInsets.all(32),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(Icons.bookmark_outline_rounded, size: 48,
+                            color: cs.onSurfaceVariant.withValues(alpha: 0.5)),
+                        const SizedBox(height: 12),
+                        Text('No bookmarks yet',
+                            style: theme.textTheme.bodyMedium?.copyWith(
+                              color: cs.onSurfaceVariant,
+                            )),
+                        const SizedBox(height: 4),
+                        Text('Tap the bookmark chip in the controls to save your place',
+                            textAlign: TextAlign.center,
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: cs.onSurfaceVariant.withValues(alpha: 0.7),
+                            )),
+                      ],
+                    ),
+                  ),
+                );
+              }
+              return ListView.builder(
+                controller: scroll,
+                itemCount: bm.length,
+                itemBuilder: (_, i) {
+                  final b = bm[i];
+                  final ch = text.chapterOf(b.sentence);
+                  return Dismissible(
+                    key: ValueKey(b.id),
+                    direction: DismissDirection.endToStart,
+                    background: Container(
+                      alignment: Alignment.centerRight,
+                      padding: const EdgeInsets.only(right: 20),
+                      color: cs.error,
+                      child: Icon(Icons.delete_outline_rounded, color: cs.onError),
+                    ),
+                    onDismissed: (_) => library.deleteBookmark(b.id),
+                    child: ListTile(
+                      leading: Container(
+                        width: 36,
+                        height: 36,
+                        alignment: Alignment.center,
+                        decoration: BoxDecoration(
+                          color: cs.primaryContainer,
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: Icon(Icons.bookmark_rounded, size: 20, color: cs.primary),
+                      ),
+                      title: Text(
+                        b.label.isEmpty
+                            ? text.sentences[b.sentence.clamp(0, text.length - 1)]
+                            : b.label,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      subtitle: Text(
+                        '${formatPercent(text.progressAt(b.sentence))}'
+                        '${ch >= 0 ? ' \u00b7 ${text.chapters[ch].title}' : ''}',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.bodySmall,
+                      ),
+                      onTap: () {
+                        player.jumpTo(b.sentence);
+                        Navigator.pop(context);
+                      },
+                    ),
+                  );
+                },
+              );
+            },
+          ),
+        ),
+      ],
+    );
+  }
 }

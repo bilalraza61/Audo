@@ -53,17 +53,27 @@ class Settings extends Table {
   Set<Column> get primaryKey => {key};
 }
 
-@DriftDatabase(tables: [Books, Settings])
+/// A saved position in a book the user can jump back to.
+class Bookmarks extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  IntColumn get bookId => integer().references(Books, #id)();
+  IntColumn get sentence => integer()();
+  TextColumn get label => text().withDefault(const Constant(''))();
+  DateTimeColumn get createdAt => dateTime()();
+}
+
+@DriftDatabase(tables: [Books, Settings, Bookmarks])
 class AppDatabase extends _$AppDatabase {
   AppDatabase(super.e);
 
   @override
-  int get schemaVersion => 2;
+  int get schemaVersion => 3;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
     onUpgrade: (m, from, to) async {
       if (from < 2) await m.addColumn(books, books.fileHash);
+      if (from < 3) await m.createTable(bookmarks);
     },
     beforeOpen: (details) async {
       await customStatement('PRAGMA foreign_keys = ON');
