@@ -156,9 +156,15 @@ class ReaderHandler extends BaseAudioHandler with SeekHandler {
       'voice.$language',
       voice == null ? null : '${voice['name']}\u0001${voice['locale']}',
     );
-    if (_book != null && _book!.language == language) {
-      await _applyVoice(_book!);
-      if (_playing) await _restartSentence();
+    // Always apply to the TTS engine so previews use the right voice.
+    if (voice != null) {
+      try {
+        await _tts.setVoice(voice);
+      } catch (_) {}
+    } else {
+      try {
+        await _tts.setLanguage(language == 'ur' ? 'ur-PK' : 'en-US');
+      } catch (_) {}
     }
   }
 

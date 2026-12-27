@@ -389,6 +389,7 @@ class _ReadAlongViewState extends State<ReadAlongView> {
 
   void _scrollToCurrentSoon({bool animate = true}) {
     WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !_scroll.hasClients) return;
       final ctx = _currentKey.currentContext;
       if (ctx == null || !ctx.mounted) return;
       Scrollable.ensureVisible(
@@ -885,38 +886,40 @@ void _showSleep(BuildContext context, BookText text) {
   showModalBottomSheet<void>(
     context: context,
     builder: (_) => SafeArea(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(24, 0, 24, 8),
-            child: Row(
-              children: [
-                Icon(Icons.bedtime_rounded, color: Theme.of(context).colorScheme.primary),
-                const SizedBox(width: 12),
-                Text('Sleep timer', style: Theme.of(context).textTheme.titleLarge),
-              ],
+      child: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(24, 0, 24, 8),
+              child: Row(
+                children: [
+                  Icon(Icons.bedtime_rounded, color: Theme.of(context).colorScheme.primary),
+                  const SizedBox(width: 12),
+                  Text('Sleep timer', style: Theme.of(context).textTheme.titleLarge),
+                ],
+              ),
             ),
-          ),
-          for (final m in const [15, 30, 45, 60])
+            for (final m in const [15, 30, 45, 60])
+              ListTile(
+                leading: const Icon(Icons.timer_outlined),
+                title: Text('$m minutes'),
+                onTap: () => set(SleepAt(DateTime.now().add(Duration(minutes: m)))),
+              ),
+            if (text.chapters.isNotEmpty)
+              ListTile(
+                leading: const Icon(Icons.bookmark_outline),
+                title: const Text('End of this chapter'),
+                onTap: () => set(const SleepEndOfChapter()),
+              ),
             ListTile(
-              leading: const Icon(Icons.timer_outlined),
-              title: Text('$m minutes'),
-              onTap: () => set(SleepAt(DateTime.now().add(Duration(minutes: m)))),
+              leading: const Icon(Icons.timer_off_outlined),
+              title: const Text('Off'),
+              onTap: () => set(const SleepOff()),
             ),
-          if (text.chapters.isNotEmpty)
-            ListTile(
-              leading: const Icon(Icons.bookmark_outline),
-              title: const Text('End of this chapter'),
-              onTap: () => set(const SleepEndOfChapter()),
-            ),
-          ListTile(
-            leading: const Icon(Icons.timer_off_outlined),
-            title: const Text('Off'),
-            onTap: () => set(const SleepOff()),
-          ),
-          const SizedBox(height: 8),
-        ],
+            const SizedBox(height: 8),
+          ],
+        ),
       ),
     ),
   );
