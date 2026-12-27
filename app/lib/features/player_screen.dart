@@ -92,7 +92,21 @@ class _PlayerScreenState extends State<PlayerScreen> {
         ],
       ),
       body: _error != null
-          ? Center(child: Text(_error!))
+          ? Center(
+              child: Padding(
+                padding: const EdgeInsets.all(32),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(Icons.error_outline_rounded, size: 48,
+                        color: Theme.of(context).colorScheme.error),
+                    const SizedBox(height: 16),
+                    Text(_error!, textAlign: TextAlign.center,
+                        style: Theme.of(context).textTheme.bodyLarge),
+                  ],
+                ),
+              ),
+            )
           : text == null
           ? const Center(child: CircularProgressIndicator())
           : Column(
@@ -119,31 +133,84 @@ class _NowReading extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final cs = theme.colorScheme;
     return ValueListenableBuilder<int>(
       valueListenable: player.index,
       builder: (_, i, _) {
         final c = text.chapterOf(i);
-        return Padding(
-          padding: const EdgeInsets.all(24),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Container(
-                width: 160,
-                height: 200,
-                decoration: BoxDecoration(
-                  color: theme.colorScheme.primaryContainer,
-                  borderRadius: BorderRadius.circular(16),
-                ),
-                child: Icon(Icons.headphones_rounded, size: 72, color: theme.colorScheme.onPrimaryContainer),
-              ),
-              const SizedBox(height: 24),
-              Text(book.title, textAlign: TextAlign.center, style: theme.textTheme.titleLarge),
-              if (c >= 0) ...[
-                const SizedBox(height: 4),
-                Text(text.chapters[c].title, textAlign: TextAlign.center, style: theme.textTheme.bodyMedium),
+        return Container(
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: [
+                cs.primaryContainer.withValues(alpha: 0.3),
+                cs.surface,
               ],
-            ],
+            ),
+          ),
+          child: Padding(
+            padding: const EdgeInsets.all(32),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Container(
+                  width: 160,
+                  height: 200,
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                      colors: [
+                        cs.primaryContainer,
+                        cs.primary.withValues(alpha: 0.3),
+                      ],
+                    ),
+                    borderRadius: BorderRadius.circular(20),
+                    boxShadow: [
+                      BoxShadow(
+                        color: cs.primary.withValues(alpha: 0.2),
+                        blurRadius: 24,
+                        offset: const Offset(0, 8),
+                      ),
+                    ],
+                  ),
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Icon(Icons.headphones_rounded, size: 56, color: cs.primary),
+                      const SizedBox(height: 8),
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 12),
+                        child: Text(
+                          book.title,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          textAlign: TextAlign.center,
+                          style: theme.textTheme.labelSmall?.copyWith(
+                            color: cs.onPrimaryContainer.withValues(alpha: 0.7),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 28),
+                Text(book.title,
+                    textAlign: TextAlign.center,
+                    style: theme.textTheme.titleLarge?.copyWith(
+                      color: cs.onSurface,
+                    )),
+                if (c >= 0) ...[
+                  const SizedBox(height: 6),
+                  Text(text.chapters[c].title,
+                      textAlign: TextAlign.center,
+                      style: theme.textTheme.bodyMedium?.copyWith(
+                        color: cs.onSurfaceVariant,
+                      )),
+                ],
+              ],
+            ),
           ),
         );
       },
@@ -236,6 +303,7 @@ class _ReadAlongViewState extends State<ReadAlongView> {
     _recognizers.clear();
 
     final theme = Theme.of(context);
+    final cs = theme.colorScheme;
     final current = player.index.value;
     final currentP = text.paragraphOf(current);
     final base = theme.textTheme.bodyLarge!.copyWith(fontSize: widget.fontSize, height: 1.6);
@@ -264,8 +332,8 @@ class _ReadAlongViewState extends State<ReadAlongView> {
           recognizer: r,
           style: isCurrent
               ? TextStyle(
-                  backgroundColor: theme.colorScheme.primaryContainer,
-                  color: theme.colorScheme.onPrimaryContainer,
+                  backgroundColor: cs.primaryContainer,
+                  color: cs.onPrimaryContainer,
                 )
               : null,
         ));
@@ -337,8 +405,9 @@ class _Controls extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final cs = theme.colorScheme;
     return Material(
-      color: theme.colorScheme.surfaceContainer,
+      color: cs.surfaceContainer,
       child: SafeArea(
         top: false,
         child: Padding(
@@ -347,18 +416,19 @@ class _Controls extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             children: [
               _ProgressBar(text: text),
+              const SizedBox(height: 4),
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                 children: [
                   IconButton(
                     tooltip: 'Previous paragraph',
-                    iconSize: 30,
+                    iconSize: 28,
                     icon: const Icon(Icons.skip_previous_rounded),
                     onPressed: player.previousParagraph,
                   ),
                   IconButton(
                     tooltip: 'Previous sentence',
-                    iconSize: 30,
+                    iconSize: 28,
                     icon: const Icon(Icons.fast_rewind_rounded),
                     onPressed: player.previousSentence,
                   ),
@@ -375,30 +445,53 @@ class _Controls extends StatelessWidget {
                             ..showSnackBar(SnackBar(content: Text(st!.errorMessage!)));
                         });
                       }
-                      return IconButton.filled(
-                        tooltip: playing ? 'Pause' : 'Play',
-                        iconSize: 44,
-                        padding: const EdgeInsets.all(14),
-                        icon: Icon(playing ? Icons.pause_rounded : Icons.play_arrow_rounded),
-                        onPressed: player.togglePlay,
+                      return Container(
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          boxShadow: [
+                            if (playing)
+                              BoxShadow(
+                                color: cs.primary.withValues(alpha: 0.3),
+                                blurRadius: 16,
+                                offset: const Offset(0, 4),
+                              ),
+                          ],
+                        ),
+                        child: IconButton.filled(
+                          tooltip: playing ? 'Pause' : 'Play',
+                          iconSize: 40,
+                          padding: const EdgeInsets.all(16),
+                          style: IconButton.styleFrom(
+                            backgroundColor: cs.primary,
+                            foregroundColor: cs.onPrimary,
+                          ),
+                          icon: AnimatedSwitcher(
+                            duration: const Duration(milliseconds: 200),
+                            child: Icon(
+                              playing ? Icons.pause_rounded : Icons.play_arrow_rounded,
+                              key: ValueKey(playing),
+                            ),
+                          ),
+                          onPressed: player.togglePlay,
+                        ),
                       );
                     },
                   ),
                   IconButton(
                     tooltip: 'Next sentence',
-                    iconSize: 30,
+                    iconSize: 28,
                     icon: const Icon(Icons.fast_forward_rounded),
                     onPressed: player.nextSentence,
                   ),
                   IconButton(
                     tooltip: 'Next paragraph',
-                    iconSize: 30,
+                    iconSize: 28,
                     icon: const Icon(Icons.skip_next_rounded),
                     onPressed: player.nextParagraph,
                   ),
                 ],
               ),
-              const SizedBox(height: 4),
+              const SizedBox(height: 8),
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                 children: [
@@ -442,6 +535,7 @@ class _ProgressBarState extends State<_ProgressBar> {
   Widget build(BuildContext context) {
     final text = widget.text;
     final theme = Theme.of(context);
+    final cs = theme.colorScheme;
     return ValueListenableBuilder<int>(
       valueListenable: player.index,
       builder: (_, i, _) {
@@ -452,30 +546,46 @@ class _ProgressBarState extends State<_ProgressBar> {
         return Column(
           children: [
             if (c >= 0)
-              Text(text.chapters[c].title,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: theme.textTheme.labelLarge),
-            Slider(
-              value: value,
-              max: max,
-              onChanged: (v) => setState(() => _dragging = v),
-              onChangeEnd: (v) {
-                setState(() => _dragging = null);
-                player.jumpTo(v.round());
-              },
+              Padding(
+                padding: const EdgeInsets.only(bottom: 2),
+                child: Text(text.chapters[c].title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.labelLarge?.copyWith(
+                      color: cs.onSurface,
+                    )),
+              ),
+            SliderTheme(
+              data: SliderTheme.of(context).copyWith(
+                trackHeight: 4,
+                thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 7),
+              ),
+              child: Slider(
+                value: value,
+                max: max,
+                onChanged: (v) => setState(() => _dragging = v),
+                onChangeEnd: (v) {
+                  setState(() => _dragging = null);
+                  player.jumpTo(v.round());
+                },
+              ),
             ),
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 20),
               child: Row(
                 children: [
-                  Text(formatPercent(text.progressAt(at)), style: theme.textTheme.bodySmall),
+                  Text(formatPercent(text.progressAt(at)),
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: cs.onSurfaceVariant,
+                      )),
                   const Spacer(),
                   ValueListenableBuilder<double>(
                     valueListenable: player.speed,
                     builder: (_, s, _) => Text(
                       '${formatDuration(text.remainingAt(at, speed: s))} left',
-                      style: theme.textTheme.bodySmall,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: cs.onSurfaceVariant,
+                      ),
                     ),
                   ),
                 ],
@@ -525,7 +635,6 @@ class _SleepChip extends StatelessWidget {
 void _showSpeed(BuildContext context) {
   showModalBottomSheet<void>(
     context: context,
-    showDragHandle: true,
     builder: (_) => SafeArea(
       child: Padding(
         padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
@@ -535,9 +644,12 @@ void _showSpeed(BuildContext context) {
             mainAxisSize: MainAxisSize.min,
             children: [
               Text('Speed ${formatSpeed(s)}', style: Theme.of(context).textTheme.titleLarge),
+              const SizedBox(height: 8),
               _SpeedSlider(initial: s),
+              const SizedBox(height: 8),
               Wrap(
                 spacing: 8,
+                runSpacing: 8,
                 children: [
                   for (final v in const [0.75, 1.0, 1.25, 1.5, 1.75, 2.0, 2.5])
                     ChoiceChip(
@@ -588,12 +700,20 @@ void _showSleep(BuildContext context, BookText text) {
 
   showModalBottomSheet<void>(
     context: context,
-    showDragHandle: true,
     builder: (_) => SafeArea(
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          const ListTile(title: Text('Sleep timer'), subtitle: Text('Stop reading after…')),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(24, 0, 24, 8),
+            child: Row(
+              children: [
+                Icon(Icons.bedtime_rounded, color: Theme.of(context).colorScheme.primary),
+                const SizedBox(width: 12),
+                Text('Sleep timer', style: Theme.of(context).textTheme.titleLarge),
+              ],
+            ),
+          ),
           for (final m in const [15, 30, 45, 60])
             ListTile(
               leading: const Icon(Icons.timer_outlined),
@@ -611,6 +731,7 @@ void _showSleep(BuildContext context, BookText text) {
             title: const Text('Off'),
             onTap: () => set(const SleepOff()),
           ),
+          const SizedBox(height: 8),
         ],
       ),
     ),
@@ -619,30 +740,65 @@ void _showSleep(BuildContext context, BookText text) {
 
 void _showChapters(BuildContext context, BookText text) {
   final current = text.chapterOf(player.index.value);
+  final cs = Theme.of(context).colorScheme;
   showModalBottomSheet<void>(
     context: context,
-    showDragHandle: true,
     isScrollControlled: true,
     builder: (c) => DraggableScrollableSheet(
       expand: false,
       initialChildSize: 0.6,
       maxChildSize: 0.9,
-      builder: (_, scroll) => ListView.builder(
-        controller: scroll,
-        itemCount: text.chapters.length,
-        itemBuilder: (_, i) {
-          final ch = text.chapters[i];
-          return ListTile(
-            selected: i == current,
-            leading: Text('${i + 1}'),
-            title: Text(ch.title, maxLines: 2, overflow: TextOverflow.ellipsis),
-            trailing: Text(formatPercent(text.progressAt(ch.sentence))),
-            onTap: () {
-              player.jumpTo(ch.sentence);
-              Navigator.pop(c);
-            },
-          );
-        },
+      builder: (_, scroll) => Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(24, 16, 24, 8),
+            child: Row(
+              children: [
+                Icon(Icons.toc_rounded, color: cs.primary),
+                const SizedBox(width: 12),
+                Text('Chapters', style: Theme.of(c).textTheme.titleLarge),
+                const Spacer(),
+                Text('${text.chapters.length} chapters',
+                    style: Theme.of(c).textTheme.bodySmall),
+              ],
+            ),
+          ),
+          const Divider(),
+          Expanded(
+            child: ListView.builder(
+              controller: scroll,
+              itemCount: text.chapters.length,
+              itemBuilder: (_, i) {
+                final ch = text.chapters[i];
+                final isCurrent = i == current;
+                return ListTile(
+                  selected: isCurrent,
+                  leading: Container(
+                    width: 32,
+                    height: 32,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      color: isCurrent ? cs.primaryContainer : cs.surfaceContainerHighest,
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: Text('${i + 1}',
+                        style: TextStyle(
+                          fontWeight: isCurrent ? FontWeight.w700 : FontWeight.w500,
+                          color: isCurrent ? cs.onPrimaryContainer : cs.onSurfaceVariant,
+                        )),
+                  ),
+                  title: Text(ch.title, maxLines: 2, overflow: TextOverflow.ellipsis),
+                  trailing: Text(formatPercent(text.progressAt(ch.sentence)),
+                      style: Theme.of(c).textTheme.bodySmall),
+                  onTap: () {
+                    player.jumpTo(ch.sentence);
+                    Navigator.pop(c);
+                  },
+                );
+              },
+            ),
+          ),
+        ],
       ),
     ),
   );
