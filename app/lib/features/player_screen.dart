@@ -2,8 +2,10 @@ import 'dart:async';
 
 import 'package:audio_service/audio_service.dart';
 import 'package:flutter/gestures.dart';
+import 'package:flutter/services.dart';
 import 'package:listenly_text/listenly_text.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:wakelock_plus/wakelock_plus.dart';
 
 import '../app/book_cover.dart';
 import '../app/format.dart';
@@ -61,14 +63,22 @@ class _PlayerScreenState extends State<PlayerScreen> {
   String? _error;
   bool _readAlong = true;
   double _fontSize = 19;
+  double _lineSpacing = 1.6;
   ReadingTheme _readingTheme = ReadingTheme.system;
   bool _showedCompletion = false;
 
   @override
   void initState() {
     super.initState();
+    WakelockPlus.enable();
     _load();
     player.playbackState.listen(_checkCompletion);
+  }
+
+  @override
+  void dispose() {
+    WakelockPlus.disable();
+    super.dispose();
   }
 
   void _checkCompletion(PlaybackState state) {
@@ -83,12 +93,14 @@ class _PlayerScreenState extends State<PlayerScreen> {
       await player.openBook(widget.book);
       final ra = await library.getSetting('readAlong');
       final fs = double.tryParse(await library.getSetting('fontSize') ?? '');
+      final ls = double.tryParse(await library.getSetting('lineSpacing') ?? '');
       final rt = await library.getSetting('readingTheme');
       if (!mounted) return;
       setState(() {
         _text = player.text;
         _readAlong = ra != 'false';
         if (fs != null) _fontSize = fs.clamp(14, 32);
+        if (ls != null) _lineSpacing = ls.clamp(1.2, 2.4);
         if (rt != null) {
           _readingTheme = ReadingTheme.values.where((t) => t.name == rt).firstOrNull ??
               ReadingTheme.system;
@@ -107,6 +119,26 @@ class _PlayerScreenState extends State<PlayerScreen> {
   void _setReadingTheme(ReadingTheme t) {
     setState(() => _readingTheme = t);
     library.setSetting('readingTheme', t.name);
+  }
+
+  void _showReadingOptions(BuildContext context) {
+    showModalBottomSheet<void>(
+      context: context,
+      builder: (_) => _ReadingOptionsSheet(
+        fontSize: _fontSize,
+        lineSpacing: _lineSpacing,
+        readingTheme: _readingTheme,
+        onFontSize: (v) {
+          setState(() => _fontSize = v);
+          library.setSetting('fontSize', '$v');
+        },
+        onLineSpacing: (v) {
+          setState(() => _lineSpacing = v);
+          library.setSetting('lineSpacing', '$v');
+        },
+        onTheme: _setReadingTheme,
+      ),
+    );
   }
 
   void _showCompletionDialog() {
@@ -171,55 +203,10 @@ class _PlayerScreenState extends State<PlayerScreen> {
               onPressed: () => _showChapters(context, text),
             ),
           if (_readAlong)
-            PopupMenuButton<dynamic>(
+            IconButton(
               tooltip: 'Reading options',
               icon: const Icon(Icons.tune_rounded),
-              itemBuilder: (_) => [
-                const PopupMenuItem(enabled: false, child: Text('Text size')),
-                for (final (label, size) in const [
-                  ('Small', 16.0),
-                  ('Medium', 19.0),
-                  ('Large', 23.0),
-                  ('Extra large', 28.0),
-                ])
-                  PopupMenuItem(
-                    value: size,
-                    child: Row(
-                      children: [
-                        if ((_fontSize - size).abs() < 0.1)
-                          Icon(Icons.check, size: 18, color: Theme.of(context).colorScheme.primary)
-                        else
-                          const SizedBox(width: 18),
-                        const SizedBox(width: 8),
-                        Text(label, style: TextStyle(fontSize: size.clamp(14, 20))),
-                      ],
-                    ),
-                  ),
-                const PopupMenuDivider(),
-                const PopupMenuItem(enabled: false, child: Text('Reading theme')),
-                for (final t in ReadingTheme.values)
-                  PopupMenuItem(
-                    value: t,
-                    child: Row(
-                      children: [
-                        if (_readingTheme == t)
-                          Icon(Icons.check, size: 18, color: Theme.of(context).colorScheme.primary)
-                        else
-                          const SizedBox(width: 18),
-                        const SizedBox(width: 8),
-                        Text(t.label),
-                      ],
-                    ),
-                  ),
-              ],
-              onSelected: (v) {
-                if (v is double) {
-                  setState(() => _fontSize = v);
-                  library.setSetting('fontSize', '$v');
-                } else if (v is ReadingTheme) {
-                  _setReadingTheme(v);
-                }
-              },
+              onPressed: () => _showReadingOptions(context),
             ),
           IconButton(
             tooltip: _readAlong ? 'Hide text' : 'Show text',
@@ -254,6 +241,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
                       ? ReadAlongView(
                           text: text,
                           fontSize: _fontSize,
+                          lineSpacing: _lineSpacing,
                           readingTheme: _readingTheme,
                           bookId: widget.book.id,
                         )
@@ -338,11 +326,13 @@ class ReadAlongView extends StatefulWidget {
     super.key,
     required this.text,
     this.fontSize = 19,
+    this.lineSpacing = 1.6,
     this.readingTheme = ReadingTheme.system,
     required this.bookId,
   });
   final BookText text;
   final double fontSize;
+  final double lineSpacing;
   final ReadingTheme readingTheme;
   final int bookId;
 
@@ -427,7 +417,7 @@ class _ReadAlongViewState extends State<ReadAlongView> {
     final currentP = text.paragraphOf(current);
     final base = theme.textTheme.bodyLarge!.copyWith(
       fontSize: widget.fontSize,
-      height: 1.6,
+      height: widget.lineSpacing,
       color: textColor,
     );
     final isUrdu = (player.book?.language ?? 'en') == 'ur';
@@ -500,14 +490,34 @@ class _ReadAlongViewState extends State<ReadAlongView> {
               Positioned(
                 right: 16,
                 bottom: 8,
-                child: ActionChip(
-                  avatar: const Icon(Icons.my_location, size: 18),
-                  label: const Text('Current'),
-                  onPressed: () {
-                    _userScrolledAt = DateTime(2000);
-                    setState(() => _recenter(text.paragraphOf(player.index.value)));
-                    _scrollToCurrentSoon();
-                  },
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    ActionChip(
+                      avatar: const Icon(Icons.content_copy_rounded, size: 18),
+                      label: const Text('Copy'),
+                      onPressed: () {
+                        final i = player.index.value.clamp(0, text.length - 1);
+                        Clipboard.setData(ClipboardData(text: text.sentences[i]));
+                        ScaffoldMessenger.of(context)
+                          ..hideCurrentSnackBar()
+                          ..showSnackBar(const SnackBar(
+                            content: Text('Sentence copied'),
+                            duration: Duration(seconds: 2),
+                          ));
+                      },
+                    ),
+                    const SizedBox(width: 8),
+                    ActionChip(
+                      avatar: const Icon(Icons.my_location, size: 18),
+                      label: const Text('Current'),
+                      onPressed: () {
+                        _userScrolledAt = DateTime(2000);
+                        setState(() => _recenter(text.paragraphOf(player.index.value)));
+                        _scrollToCurrentSoon();
+                      },
+                    ),
+                  ],
                 ),
               ),
             ],
@@ -976,6 +986,113 @@ void _showChapters(BuildContext context, BookText text) {
       ),
     ),
   );
+}
+
+// -------------------------------------------------------- reading options --
+
+class _ReadingOptionsSheet extends StatefulWidget {
+  const _ReadingOptionsSheet({
+    required this.fontSize,
+    required this.lineSpacing,
+    required this.readingTheme,
+    required this.onFontSize,
+    required this.onLineSpacing,
+    required this.onTheme,
+  });
+  final double fontSize;
+  final double lineSpacing;
+  final ReadingTheme readingTheme;
+  final ValueChanged<double> onFontSize;
+  final ValueChanged<double> onLineSpacing;
+  final ValueChanged<ReadingTheme> onTheme;
+
+  @override
+  State<_ReadingOptionsSheet> createState() => _ReadingOptionsSheetState();
+}
+
+class _ReadingOptionsSheetState extends State<_ReadingOptionsSheet> {
+  late double _fontSize = widget.fontSize;
+  late double _lineSpacing = widget.lineSpacing;
+  late ReadingTheme _theme = widget.readingTheme;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('Reading options', style: theme.textTheme.titleLarge),
+            const SizedBox(height: 20),
+            Text('Text size', style: theme.textTheme.labelLarge),
+            const SizedBox(height: 4),
+            Row(
+              children: [
+                const Icon(Icons.text_fields_rounded, size: 16),
+                Expanded(
+                  child: Slider(
+                    value: _fontSize,
+                    min: 14,
+                    max: 32,
+                    divisions: 6,
+                    label: '${_fontSize.round()}',
+                    onChanged: (v) {
+                      setState(() => _fontSize = v);
+                      widget.onFontSize(v);
+                    },
+                  ),
+                ),
+                const Icon(Icons.text_fields_rounded, size: 24),
+              ],
+            ),
+            const SizedBox(height: 12),
+            Text('Line spacing', style: theme.textTheme.labelLarge),
+            const SizedBox(height: 4),
+            Row(
+              children: [
+                const Icon(Icons.density_small_rounded, size: 18),
+                Expanded(
+                  child: Slider(
+                    value: _lineSpacing,
+                    min: 1.2,
+                    max: 2.4,
+                    divisions: 6,
+                    label: _lineSpacing.toStringAsFixed(1),
+                    onChanged: (v) {
+                      setState(() => _lineSpacing = v);
+                      widget.onLineSpacing(v);
+                    },
+                  ),
+                ),
+                const Icon(Icons.density_large_rounded, size: 18),
+              ],
+            ),
+            const SizedBox(height: 16),
+            Text('Reading theme', style: theme.textTheme.labelLarge),
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                for (final t in ReadingTheme.values)
+                  ChoiceChip(
+                    label: Text(t.label),
+                    selected: _theme == t,
+                    onSelected: (_) {
+                      setState(() => _theme = t);
+                      widget.onTheme(t);
+                    },
+                  ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 }
 
 // ---------------------------------------------------------------- search --

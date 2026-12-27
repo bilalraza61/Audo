@@ -280,6 +280,28 @@ class Library {
     await (db.delete(db.bookmarks)..where((b) => b.bookId.equals(bookId))).go();
   }
 
+  // --------------------------------------------------------------- stats --
+
+  Future<int> bookCount() async =>
+      (await db.select(db.books).get()).length;
+
+  Future<int> completedBookCount() async =>
+      (await (db.select(db.books)..where((b) =>
+        b.sentenceCount.isBiggerThanValue(0) &
+        b.position.isBiggerOrEqual(b.sentenceCount)
+      )).get()).length;
+
+  Future<Duration> totalListeningTime() async {
+    final books = await db.select(db.books).get();
+    var totalSeconds = 0;
+    for (final b in books) {
+      if (b.sentenceCount == 0) continue;
+      final totalSecs = b.secondsLeft / (1 - b.progress).clamp(0.001, 1);
+      totalSeconds += (totalSecs * b.progress).round();
+    }
+    return Duration(seconds: totalSeconds);
+  }
+
   // ------------------------------------------------------------- settings --
 
   Future<String?> getSetting(String key) async => (await (db.select(db.settings)

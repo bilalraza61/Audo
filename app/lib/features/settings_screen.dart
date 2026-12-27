@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../app/format.dart';
 import '../app/services.dart';
 
 class SettingsScreen extends StatelessWidget {
@@ -54,6 +55,9 @@ class SettingsScreen extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 8),
+          _SectionHeader(icon: Icons.bar_chart_rounded, title: 'Your stats'),
+          const _StatsCard(),
+          const SizedBox(height: 8),
           _SectionHeader(icon: Icons.shield_outlined, title: 'Privacy'),
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
@@ -106,38 +110,156 @@ class SettingsScreen extends StatelessWidget {
           const SizedBox(height: 8),
           _SectionHeader(icon: Icons.info_outline_rounded, title: 'About'),
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
-            child: Row(
-              children: [
-                Container(
-                  width: 48,
-                  height: 48,
-                  decoration: BoxDecoration(
-                    color: cs.primaryContainer,
-                    borderRadius: BorderRadius.circular(12),
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+            child: Container(
+              padding: const EdgeInsets.all(20),
+              decoration: BoxDecoration(
+                color: cs.surfaceContainerHighest.withValues(alpha: 0.3),
+                borderRadius: BorderRadius.circular(16),
+              ),
+              child: Column(
+                children: [
+                  Container(
+                    width: 64,
+                    height: 64,
+                    decoration: BoxDecoration(
+                      color: cs.primaryContainer,
+                      borderRadius: BorderRadius.circular(16),
+                    ),
+                    child: Icon(Icons.headphones_rounded, size: 32, color: cs.primary),
                   ),
-                  child: Icon(Icons.headphones_rounded, color: cs.primary),
-                ),
-                const SizedBox(width: 16),
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text('Audo', style: theme.textTheme.titleMedium),
-                    Text('Turn any PDF book into an audiobook',
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          color: cs.onSurfaceVariant,
-                        )),
-                    const SizedBox(height: 2),
-                    Text('Version 1.0.1',
-                        style: theme.textTheme.labelSmall?.copyWith(
-                          color: cs.onSurfaceVariant,
-                        )),
-                  ],
-                ),
-              ],
+                  const SizedBox(height: 14),
+                  Text('Audo', style: theme.textTheme.titleLarge),
+                  const SizedBox(height: 4),
+                  Text('Turn any PDF book into an audiobook',
+                      textAlign: TextAlign.center,
+                      style: theme.textTheme.bodyMedium?.copyWith(
+                        color: cs.onSurfaceVariant,
+                      )),
+                  const SizedBox(height: 12),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    alignment: WrapAlignment.center,
+                    children: [
+                      Chip(
+                        avatar: Icon(Icons.lock_rounded, size: 16, color: cs.primary),
+                        label: const Text('Fully offline'),
+                      ),
+                      Chip(
+                        avatar: Icon(Icons.shield_rounded, size: 16, color: cs.primary),
+                        label: const Text('Encrypted'),
+                      ),
+                      Chip(
+                        avatar: Icon(Icons.block_rounded, size: 16, color: cs.primary),
+                        label: const Text('No ads'),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                  Text('Version 1.0.2',
+                      style: theme.textTheme.labelSmall?.copyWith(
+                        color: cs.onSurfaceVariant,
+                      )),
+                ],
+              ),
             ),
           ),
+          const SizedBox(height: 16),
         ],
+      ),
+    );
+  }
+}
+
+class _StatsCard extends StatelessWidget {
+  const _StatsCard();
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final cs = theme.colorScheme;
+    return FutureBuilder<(int, int, Duration)>(
+      future: Future.wait([
+        library.bookCount(),
+        library.completedBookCount(),
+        library.totalListeningTime(),
+      ]).then((r) => (r[0] as int, r[1] as int, r[2] as Duration)),
+      builder: (_, snap) {
+        final data = snap.data;
+        if (data == null) return const SizedBox.shrink();
+        final (books, completed, listened) = data;
+        return Padding(
+          padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+          child: Row(
+            children: [
+              _StatTile(
+                icon: Icons.library_books_rounded,
+                value: '$books',
+                label: 'Books',
+                color: cs.primary,
+              ),
+              const SizedBox(width: 12),
+              _StatTile(
+                icon: Icons.check_circle_rounded,
+                value: '$completed',
+                label: 'Finished',
+                color: cs.tertiary,
+              ),
+              const SizedBox(width: 12),
+              _StatTile(
+                icon: Icons.headphones_rounded,
+                value: formatDuration(listened),
+                label: 'Listened',
+                color: cs.secondary,
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+}
+
+class _StatTile extends StatelessWidget {
+  const _StatTile({
+    required this.icon,
+    required this.value,
+    required this.label,
+    required this.color,
+  });
+  final IconData icon;
+  final String value;
+  final String label;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final cs = theme.colorScheme;
+    return Expanded(
+      child: Container(
+        padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 12),
+        decoration: BoxDecoration(
+          color: color.withValues(alpha: 0.08),
+          borderRadius: BorderRadius.circular(14),
+        ),
+        child: Column(
+          children: [
+            Icon(icon, color: color, size: 24),
+            const SizedBox(height: 8),
+            Text(value,
+                style: theme.textTheme.titleMedium?.copyWith(
+                  fontWeight: FontWeight.w700,
+                  color: cs.onSurface,
+                )),
+            const SizedBox(height: 2),
+            Text(label,
+                style: theme.textTheme.labelSmall?.copyWith(
+                  color: cs.onSurfaceVariant,
+                )),
+          ],
+        ),
       ),
     );
   }
