@@ -37,7 +37,7 @@ dependencies:
   audio_service: ^0.18.19
   file_picker: ^13.6.3
   drift: ^2.36.0
-  sqlite3: ^3.9.3
+  sqlite3: ^3.9.4
   path_provider: ^2.1.6
   path: ^1.9.1
   listenly_text:
